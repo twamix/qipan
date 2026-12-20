@@ -52,6 +52,7 @@ COPY --from=builder /app.jar /app/app.jar
 COPY web ./web
 COPY config ./config
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
+COPY licenses ./licenses
 RUN chown -R qipan:qipan /app
 USER qipan
 ENV PORT=8790 WEB_DIR=/app/web \
