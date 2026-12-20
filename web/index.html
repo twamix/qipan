@@ -2,124 +2,283 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>陪练棋盘 · Web 版</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101b1d">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e4ede9">
+<title>陪练棋盘</title>
 <style>
-:root{--bg:#f4f1ea;--card:#fffdf8;--text:#26221c;--muted:#7a7264;--accent:#b3541e;--line:#ddd3c0;--btn:#efe8da}
-@media (prefers-color-scheme:dark){:root{--bg:#171512;--card:#221f1b;--text:#ece5d8;--muted:#a29885;--accent:#e08a4c;--line:#3a352d;--btn:#2c2822}}
+:root{
+  color-scheme:dark;
+  --bg:#0c1113;--card:#162126;--card-2:#1c2a30;--line:#27373d;--line-2:#3b5159;
+  --text:#f1e8d6;--muted:#8c9b99;
+  --accent:#d2553c;--gold:#d9b36c;--jade:#74b9a2;--danger:#ef6f5e;
+  --grid-strong:#a9854c;--hover:#23343b;--given:#131c20;--alternate:#1b282e;--given-alt:#162227;
+  --serif:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",STSong,SimSun,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+}
+@media(prefers-color-scheme:light){
+  :root{
+    color-scheme:light;
+    --bg:#e4ede9;--card:#fcfdfb;--card-2:#f1f6f3;--line:#ccdcd5;--line-2:#b5c9bf;
+    --text:#172f2e;--muted:#506861;--gold:#86551e;--jade:#116450;--danger:#b13622;
+    --grid-strong:#66817b;--hover:#e1eee8;--given:#e2ebe7;--alternate:#eff6f2;--given-alt:#dbe6e0;
+  }
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-header{padding:14px 16px 4px;text-align:center}
-h1{font-size:20px;margin:0;letter-spacing:2px}
-.sub{color:var(--muted);font-size:12px;margin-top:4px}
-nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 8px}
-nav button{border:1px solid var(--line);background:var(--btn);color:var(--text);border-radius:999px;padding:7px 16px;font-size:15px;cursor:pointer}
-nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-main{max-width:640px;margin:0 auto;padding:0 12px 32px}
-section{display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-section.on{display:block}
-.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:10px;font-size:14px}
-.controls select,.controls button{border:1px solid var(--line);background:var(--btn);color:var(--text);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer}
-.controls button:active{transform:scale(.97)}
-.status{text-align:center;min-height:22px;font-size:15px;margin:8px 0 2px}
-.status .warn{color:#c0392b}
-canvas{display:block;margin:0 auto;max-width:100%;touch-action:none;border-radius:6px}
-/* 落子动画：棋子从 1.35 倍缩到 1 倍 */
-@keyframes drop{from{transform:scale(1.35);opacity:.55}to{transform:scale(1);opacity:1}}
-.hint{text-align:center;color:var(--muted);font-size:12px;margin-top:8px;line-height:1.6}
+body{margin:0;min-height:100vh;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(900px 460px at 50% -180px,rgba(64,96,92,.22),transparent 70%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 1px,transparent 1px 56px),
+    var(--bg)}
+button,select{font-family:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+/* 顶栏与棋桌共用左右边界 */
+header,main{width:min(100% - 48px,1000px);margin:auto}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.seal{display:grid;place-items:center;width:34px;height:36px;border-radius:6px;background:#ba4c36;color:#fff4ea;font:700 23px/1 var(--serif);outline:1px solid #eeaa84;outline-offset:-4px;transform:rotate(-4deg)}
+h1{margin:0;font:700 24px/1.3 var(--serif);letter-spacing:.15em}
+#fsBtn{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);background:var(--card);color:var(--text);font-size:14px;cursor:pointer}
+#fsBtn:hover{background:var(--card-2)}
+body:not(.fs) #fsBtn path:last-child,body.fs #fsBtn path:first-child{display:none}
+nav{display:flex;justify-content:space-between;gap:clamp(12px,2.4vw,36px)}
+nav button{position:relative;height:84px;padding:0 4px;background:none;color:var(--muted);border:0;font-size:16px;cursor:pointer;transition:color .18s}
+nav button:hover{color:var(--text)}
+nav button.on{color:var(--gold);font-weight:600}
+nav button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--gold);border-radius:3px}
+main{padding:clamp(30px,6vh,72px) 0 28px}
+section{display:none;--height:clamp(460px,100dvh - 175px,660px);--ratio:1}
+section.on{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(26px,4vw,60px);align-items:center;justify-items:center}
+#sec-xiangqi{--ratio:.9}
+#sec-junqi{--ratio:.694444}
+.panel{width:100%;display:grid;gap:20px;min-width:0;padding:0 22px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px -25px #061c193d}
+h2{position:relative;isolation:isolate;display:flex;align-items:center;min-height:108px;margin:0 -22px;padding-left:22px;overflow:hidden;border-radius:18px 18px 0 0;background:#192c2e;color:#f1e8d6;font:700 32px var(--serif);letter-spacing:.12em}
+h2 svg{position:absolute;z-index:-1;inset:auto 0 0;width:100%}
+.controls{display:grid;gap:12px;font-size:14px}
+.settings,.actions{display:grid;gap:8px;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column}
+#sec-go .actions{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+#sec-gomoku .settings{grid-template-columns:1fr 1fr auto}
+.controls select,.controls button,.controls label{min-width:0;height:42px;border:1px solid var(--line-2);background-color:var(--card-2);color:var(--text);border-radius:9px;padding:0 8px;font-size:14px;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}
+.controls select{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238c9b99' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+#sec-gomoku select{padding-right:21px;background-position:right 7px center}
+.controls select:hover,.controls button:hover{border-color:var(--line-2);background-color:var(--hover)}
+.controls button:active{transform:scale(.96)}
+.controls button.primary{background-color:#ba4c36;border-color:#d4654c;color:white;font-weight:600}
+.controls button.primary:hover{background-color:#c9523a}
+.controls label{display:flex;align-items:center;justify-content:center;gap:5px;user-select:none}
+.controls label input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.status{min-height:24px;line-height:24px;font-size:15px;text-align:center;overflow-wrap:anywhere}
+.status.busy{color:var(--gold)}
+.status .warn{color:var(--danger)}
+.status:empty{display:none}
+canvas,#g2048board,#sudokuGrid{width:min(100%,var(--height)*var(--ratio));height:auto;min-width:0;box-shadow:0 16px 36px -16px #000b}
+canvas{display:block;touch-action:none;border-radius:10px;cursor:pointer;box-shadow:0 2px #aa6f36,0 5px #704724,0 20px 44px -14px #000d}
+.hint{padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.8}
 /* 2048 */
-#g2048board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:420px;margin:0 auto;background:#bbada0;padding:8px;border-radius:10px;touch-action:none}
-#g2048board div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#cdc1b4;font-weight:700;font-size:clamp(18px,6vw,32px);color:#776e65}
-.score{text-align:center;font-size:16px;margin-bottom:8px}
+#g2048board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));aspect-ratio:1;gap:8px;max-width:540px;container-type:inline-size;padding:8px;border-radius:14px;background:#292522;touch-action:none;user-select:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 22px 38px -24px rgba(0,0,0,.95)}
+#g2048board div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#39332e;font-weight:800;font-size:clamp(16px,7cqw,42px);color:#776e65;font-variant-numeric:tabular-nums}
+.score{display:flex;justify-content:center;gap:10px;font-size:13px;color:var(--muted)}
+.score span{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card-2)}
+.score b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
 /* 数独 */
-#sudokuGrid{display:grid;grid-template-columns:repeat(9,1fr);max-width:450px;margin:0 auto;border:2px solid var(--text)}
-#sudokuGrid button{aspect-ratio:1;border:.5px solid var(--line);background:var(--card);color:var(--text);font-size:clamp(15px,4.6vw,22px);cursor:pointer;padding:0;position:relative}
-#sudokuGrid button.given{font-weight:700}
-#sudokuGrid button.sel{background:var(--accent);color:#fff}
-#sudokuGrid button.same{background:var(--btn)}
-#sudokuGrid button.wrong{color:#c0392b}
-#sudokuGrid button .notes{font-size:9px;line-height:1.15;color:var(--muted);display:block;letter-spacing:1px}
-#sudokuGrid button:nth-child(3n){border-right:1.5px solid var(--text)}
+#sudokuGrid{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);aspect-ratio:1;max-width:560px;container-type:inline-size;border:2px solid var(--grid-strong);border-radius:12px;overflow:hidden;background:var(--line);box-shadow:0 22px 40px -26px rgba(0,0,0,.95)}
+#sudokuGrid button{min-width:0;border:none;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card);color:var(--jade);font-size:clamp(14px,5.4cqw,28px);font-weight:600;cursor:pointer;padding:0;position:relative;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;transition:background .12s}
+#sudokuGrid button.alt{background:var(--alternate)}
 #sudokuGrid button:nth-child(9n){border-right:none}
-.pad{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-.pad button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--btn);color:var(--text);font-size:18px;cursor:pointer}
-.pad button.on{background:var(--accent);color:#fff}
-/* 全屏：当前游戏区域铺满屏幕，画布按可视区自适应 */
-.fsbar{display:flex;justify-content:center;padding:0 8px 8px}
-#fsBtn{border:1px solid var(--line);background:var(--btn);color:var(--text);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
-body.fs #fsBtn{position:fixed;top:8px;right:8px;z-index:100;opacity:.85}
-body.fs section.on{position:fixed;inset:0;z-index:99;border-radius:0;border:none;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px}
-body.fs section.on canvas{max-height:calc(100vh - 110px);max-width:100vw;width:auto;height:auto}
-body.fs section.on .hint{display:none}
-body.fs #g2048board,body.fs #sudokuGrid{max-height:calc(100vh - 110px)}
-body.fs #sudokuGrid{width:min(450px,95vw,calc(100vh - 110px))}
+#sudokuGrid button:nth-child(n+73){border-bottom:none}
+#sudokuGrid button:nth-child(9n+3),#sudokuGrid button:nth-child(9n+6){border-right:2px solid var(--grid-strong)}
+#sudokuGrid button:nth-child(n+19):nth-child(-n+27),#sudokuGrid button:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--grid-strong)}
+#sudokuGrid button.given{color:var(--text);font-weight:700;background:var(--given)}
+#sudokuGrid .given.alt:where(:not(.same,.sel)){background:var(--given-alt)}
+#sudokuGrid button.sel{background:#b84934;color:#fff}
+#sudokuGrid button.same{background:rgba(116,185,162,.16)}
+#sudokuGrid button.wrong{color:var(--danger)}
+#sudokuGrid button .notes{font-size:clamp(7px,2.2cqw,11px);line-height:1.1;white-space:normal}
+#sudokuGrid button:focus-visible{outline-offset:-3px}
+#sudokuGrid button.wrong.sel{color:white;text-decoration:underline}
+.pad{display:grid;gap:6px;grid-template-columns:repeat(6,1fr)}
+.pad button{min-width:0;height:42px;padding:0;border-radius:12px;border:1px solid var(--line);background:var(--card-2);color:var(--text);font-size:19px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,transform .1s}
+.pad button:hover{border-color:var(--line-2);background:var(--hover)}
+.pad button:active{transform:scale(.95)}
+.pad button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#sdPad button:nth-child(10),#sdPad button:nth-child(11){font-size:14px}
+.pad button:last-child{grid-column:span 2}
+/* 竖屏：棋盘优先，操作区留在拇指能触到的位置 */
+@media(max-width:850px){
+  header,main{width:min(100% - 24px,600px)}
+  header{grid-template-columns:1fr auto;row-gap:4px;padding-top:max(12px,env(safe-area-inset-top))}
+  h1{font-size:21px}.seal{width:30px;height:32px;font-size:19px}
+  #fsBtn{grid-column:2}
+  nav{grid-column:1/-1;gap:0}
+  nav button{height:46px;font-size:15px;padding:0 3px}
+  main{padding:18px 0 max(18px,env(safe-area-inset-bottom))}
+  section.on{grid-template-columns:minmax(0,1fr);gap:20px;--height:max(420px,100dvh - 270px)}
+  .panel{padding:0;gap:12px;background:none;border:none;box-shadow:none}
+  h2{display:none}
+  #sec-go .actions{grid-template-columns:repeat(4,1fr)}
+  .controls{gap:8px}
+  .controls button{padding:0 3px}
+  .hint{text-align:center;padding-top:10px}
+  .pad{grid-template-columns:repeat(9,1fr);gap:4px}
+  .pad button:nth-child(10){grid-column:span 4}
+  .pad button:last-child{grid-column:span 5}
+}
+/* 全屏：横屏并排，竖屏上下排列，退出按钮不覆盖棋盘 */
+body.fs{overflow:hidden}
+body.fs .brand,body.fs nav{display:none}
+body.fs #fsBtn{position:fixed;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2}
+body.fs section.on{
+  position:fixed;inset:0;z-index:1;background:var(--bg);overflow:auto;
+  padding:max(54px,env(safe-area-inset-top) + 50px) 6px max(8px,env(safe-area-inset-bottom));
+  grid-template-columns:minmax(0,1fr);align-content:safe center;gap:14px;--height:calc(100dvh - 224px)
+}
+body.fs #sec-sudoku{--height:calc(100dvh - 318px)}
+body.fs #sec-2048{--height:calc(100dvh - 210px)}
+body.fs .panel{max-width:540px;gap:8px;padding:0;background:none;box-shadow:none;border:none}
+body.fs h2,body.fs .hint{display:none}
+body.fs #sec-go .actions{grid-template-columns:repeat(4,1fr)}
+@media(orientation:landscape) and (min-width:560px){
+  body.fs section.on{grid-template-columns:minmax(0,1fr) clamp(256px,30vw,340px);gap:16px;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));--height:calc(100dvh - 20px)}
+  body.fs #sec-sudoku,body.fs #sec-2048{--height:calc(100dvh - 20px)}
+  body.fs .panel{padding-top:46px}
+  body.fs .controls{gap:8px}
+  body.fs #sec-go .actions{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+  body.fs .controls button{padding:0 2px}
+  body.fs .pad button,body.fs .controls :is(select,button,label){height:36px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>陪练棋盘</h1><div class="sub">围棋 · 五子棋 · 象棋 · 军棋 · 2048 · 数独（Web 移植版，围棋 KataGo B10）</div></header>
-<nav id="tabs"></nav><div class="fsbar"><button id="fsBtn" title="全屏">⛶ 全屏</button></div>
+<header>
+  <button id="fsBtn" title="全屏" aria-label="全屏">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>
+      <path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
+    </svg><span>全屏</span>
+  </button>
+  <div class="brand"><span class="seal" aria-hidden="true">弈</span><h1>陪练棋盘</h1></div>
+  <nav id="tabs" aria-label="游戏"></nav>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mountains" viewBox="0 0 320 108">
+    <circle cx="234" cy="36" r="18" fill="#d9684c"/>
+    <path fill="#537a73" d="M65 92l59-27 14 2 26-14 10 1 20-13 13 6 11-2 22 9 18-4 30-22 32 9v71H65Z"/>
+    <path fill="#345952" d="M0 94l58-9 35-12 43 4 22-9 18 3 23-14 18 7 18-6 11 2 13-12 11 1 33-28 17 6v81H0Z"/>
+    <path fill="#244340" d="M0 102l45-4 33-12 34 4 47-11 23 5 31-8 8 1 36-15 11 1 24-8 28-21v74H0Z"/>
+    <path fill="#192c2e" d="M0 108v-4l65-6 34-5 24 1 36-8 43 9 41-14 16-2 33-17 28-4v50Z"/>
+    <path d="M161 33q5-1 9 3 3-5 9-5m-1-8q4 0 6 2 3-4 8-4" stroke="#a2b6a8" stroke-width="1.4" fill="none"/>
+  </symbol>
+</svg>
 <main>
 <section id="sec-go">
-  <div class="controls">
-    <select id="goSize"><option value="9">9 路</option><option value="13">13 路</option><option value="19" selected>19 路</option></select>
-    <select id="goLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
-    <button id="goNew">新对局</button><button id="goPass">停一手</button><button id="goUndo">悔棋</button><button id="goResign">认输</button>
+  <canvas aria-label="围棋棋盘" id="goCanvas" width="600" height="600"></canvas>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>围棋</h2>
+    <div class="status" role="status" id="goStatus"></div>
+    <div class="controls">
+      <div class="settings">
+        <select aria-label="棋盘大小" id="goSize"><option value="9">9 路</option><option value="13">13 路</option><option value="19" selected>19 路</option></select>
+        <select aria-label="对手难度" id="goLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
+      </div>
+      <div class="actions">
+        <button class="primary" id="goNew">新对局</button><button id="goPass">停一手</button><button id="goUndo">悔棋</button><button id="goResign">认输</button>
+      </div>
+    </div>
+    <div class="hint">你执黑先行。双方连续停一手即终局。</div>
   </div>
-  <canvas id="goCanvas" width="600" height="600"></canvas>
-  <div class="status" id="goStatus"></div>
-  <div class="hint">你执黑先行。快档约 1 秒、普通档约 2 秒、强档约 6 秒一手，档位越高棋力越强。</div>
 </section>
 <section id="sec-gomoku">
-  <div class="controls">
-    <select id="gmSize"><option value="13">13 路</option><option value="15" selected>15 路</option><option value="19">19 路</option></select>
-    <select id="gmLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
-    <label><input type="checkbox" id="gmForbidden"> 黑棋禁手</label>
-    <button id="gmNew">新对局</button><button id="gmUndo">悔棋</button>
+  <canvas aria-label="五子棋棋盘" id="gmCanvas" width="600" height="600"></canvas>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>五子棋</h2>
+    <div class="status" role="status" id="gmStatus"></div>
+    <div class="controls">
+      <div class="settings">
+        <select aria-label="棋盘大小" id="gmSize"><option value="13">13 路</option><option value="15" selected>15 路</option><option value="19">19 路</option></select>
+        <select aria-label="对手难度" id="gmLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
+        <label><input type="checkbox" id="gmForbidden"> 黑棋禁手</label>
+      </div>
+      <div class="actions">
+        <button class="primary" id="gmNew">新对局</button><button id="gmUndo">悔棋</button>
+      </div>
+    </div>
+    <div class="hint">你执黑先行，横、竖或斜向连成五子即可获胜。</div>
   </div>
-  <canvas id="gmCanvas" width="600" height="600"></canvas>
-  <div class="status" id="gmStatus"></div>
-  <div class="hint">你执黑先行。15 路走 Rapfi 引擎（快 0.3 秒 / 普通 1 秒 / 强 4 秒），13/19 路走内置 AI。</div>
 </section>
 <section id="sec-xiangqi">
-  <div class="controls">
-    <select id="xqLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
-    <button id="xqNew">新对局</button><button id="xqUndo">悔棋</button>
+  <canvas aria-label="象棋棋盘" id="xqCanvas" width="540" height="600"></canvas>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>象棋</h2>
+    <div class="status" role="status" id="xqStatus"></div>
+    <div class="controls">
+      <div class="settings">
+        <select aria-label="对手难度" id="xqLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
+      </div>
+      <div class="actions">
+        <button class="primary" id="xqNew">新对局</button><button id="xqUndo">悔棋</button>
+      </div>
+    </div>
+    <div class="hint">你执红先行。先选棋子，再点目标位置。</div>
   </div>
-  <canvas id="xqCanvas" width="540" height="600"></canvas>
-  <div class="status" id="xqStatus"></div>
-  <div class="hint">你执红先行，点选棋子再点目标点。强档思考稍久。</div>
 </section>
 <section id="sec-junqi">
-  <div class="controls">
-    <select id="jqMode"><option value="dark" selected>暗棋</option><option value="flip">翻棋</option></select>
-    <select id="jqLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
-    <button id="jqNew">重新布阵</button><button id="jqStart">开始对战</button><button id="jqUndo">悔棋</button>
+  <canvas aria-label="军棋棋盘" id="jqCanvas" width="500" height="720"></canvas>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>军棋</h2>
+    <div class="status" role="status" id="jqStatus"></div>
+    <div class="controls">
+      <div class="settings">
+        <select aria-label="对局模式" id="jqMode"><option value="dark" selected>暗棋</option><option value="flip">翻棋</option></select>
+        <select aria-label="对手难度" id="jqLevel"><option value="0">快</option><option value="1" selected>普通</option><option value="2">强</option></select>
+      </div>
+      <div class="actions">
+        <button id="jqNew">重新布阵</button><button class="primary" id="jqStart">开始对战</button><button id="jqUndo">悔棋</button>
+      </div>
+    </div>
+    <div class="hint">暗棋可在开局前交换两枚红子的位置。翻棋时，点棋子翻面。行营内的棋子不能被吃。</div>
   </div>
-  <canvas id="jqCanvas" width="500" height="720"></canvas>
-  <div class="status" id="jqStatus"></div>
-  <div class="hint">暗棋：布阵阶段点两枚己方棋子可交换位置，满意后点「开始对战」。翻棋：点盖着的棋子翻开，翻出红子归你走。行营里的子不能被吃。</div>
 </section>
 <section id="sec-2048">
-  <div class="controls"><button id="n2048New">新游戏</button><button id="n2048Undo">撤销</button></div>
-  <div class="score" id="n2048Score"></div>
   <div id="g2048board"></div>
-  <div class="status" id="n2048Status"></div>
-  <div class="hint">方向键 / WASD / 滑动操作，相同数字合并，凑出 2048。</div>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>2048</h2>
+    <div class="score"><span>得分 <b id="n2048Score">0</b></span><span>最高 <b id="n2048Best">0</b></span></div>
+    <div class="status" role="status" id="n2048Status"></div>
+    <div class="controls">
+      <div class="actions">
+        <button class="primary" id="n2048New">新游戏</button><button id="n2048Undo">撤销</button>
+      </div>
+    </div>
+    <div class="hint">滑动或按方向键、WASD 移动方块。合并相同数字，凑出 2048。</div>
+  </div>
 </section>
 <section id="sec-sudoku">
-  <div class="controls">
-    <select id="sdDiff"><option value="0">简单</option><option value="1" selected>普通</option><option value="2">困难</option></select>
-    <button id="sdNew">新题</button><button id="sdCheck">检查</button><button id="sdHint">提示</button>
-  </div>
   <div id="sudokuGrid"></div>
-  <div class="pad" id="sdPad"></div>
-  <div class="status" id="sdStatus"></div>
-  <div class="hint">点格子再点数字填入；「笔记」模式记录候选数。</div>
+  <div class="panel">
+    <h2><svg aria-hidden="true" viewBox="0 0 320 108"><use href="#mountains"/></svg>数独</h2>
+    <div class="status" role="status" id="sdStatus"></div>
+    <div class="pad" id="sdPad"></div>
+    <div class="controls">
+      <div class="settings">
+        <select aria-label="题目难度" id="sdDiff"><option value="0">简单</option><option value="1" selected>普通</option><option value="2">困难</option></select>
+      </div>
+      <div class="actions">
+        <button class="primary" id="sdNew">新题</button><button id="sdCheck">检查</button><button id="sdHint">提示</button>
+      </div>
+    </div>
+    <div class="hint">先选空格，再点数字填入。开启「笔记」可标记候选数。</div>
+  </div>
 </section>
 </main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
+function showThinking(id,wantAi){
+  const status=$(id);
+  status.classList.toggle("busy",wantAi);
+  if(wantAi)status.textContent="思考中…";
+}
 async function api(path,body){
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({error:"响应解析失败"}));
@@ -127,52 +286,70 @@ async function api(path,body){
   return d;
 }
 function setupCanvas(cv,w,h){
-  const dpr=Math.min(2,window.devicePixelRatio||1);
-  cv.width=w*dpr;cv.height=h*dpr;cv.style.aspectRatio=w+"/"+h;
+  const dpr=2; // 大屏放大时也保留清晰的细线
+  if(cv.width!==w*dpr||cv.height!==h*dpr){
+    cv.width=w*dpr;cv.height=h*dpr;cv.style.aspectRatio=w+"/"+h;
+  }
   const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
   return ctx;
+}
+// 生成一块可复用的浅木纹底板，避免每帧动画都重算纹理。
+const wood=document.createElement("canvas");
+function drawWood(ctx,w,h){
+  if(!wood.dataset.ready){
+    wood.width=600;wood.height=720;
+    const pen=wood.getContext("2d"),light=pen.createLinearGradient(0,0,480,720);
+    light.addColorStop(0,"#f6d69c");light.addColorStop(.48,"#ebbf7b");light.addColorStop(1,"#dca362");
+    pen.fillStyle=light;pen.fillRect(0,0,600,720);
+    for(let x=-12;x<616;x+=.8+Math.random()*2){
+      const bend=7*Math.sin(x/48);
+      pen.beginPath();pen.moveTo(x,0);
+      pen.bezierCurveTo(x+bend,220,x-bend,450,x+4,720);
+      pen.strokeStyle=Math.random()<.5?"#9953160d":"#fff8dd1a";
+      pen.lineWidth=.4+Math.random()*2;pen.stroke();
+    }
+    wood.dataset.ready="1";
+  }
+  ctx.drawImage(wood,0,0,w,h);
+  ctx.strokeStyle="#ffefc588";ctx.lineWidth=1;ctx.strokeRect(1,1,w-2,h-2);
+}
+function drawStone(ctx,x,y,r,black,last){
+  const g=ctx.createRadialGradient(x-r*.35,y-r*.45,0,x,y,r);
+  g.addColorStop(0,black?"#606568":"#fff");
+  g.addColorStop(.65,black?"#202326":"#faf8f1");
+  g.addColorStop(1,black?"#090a0c":"#cccac2");
+  ctx.fillStyle="#56311560";ctx.beginPath();ctx.arc(x+.8,y+1.8,r+.4,0,7);ctx.fill();
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  if(last){
+    ctx.strokeStyle=black?"#ff987b":"#bf3825";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(x,y,r*.45,0,7);ctx.stroke();
+  }
 }
 function clickPos(cv,e,w,h){
   const r=cv.getBoundingClientRect();
   return [(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height];
 }
-// 落子动画：从 1.35 倍缩到 1 倍，约 170ms，期间反复重画整盘。
-// anims: {point, start} 列表存在各游戏对象上，draw 时对最近落子按进度缩放。
+// 动画由一条逐帧循环回收，即使棋子被吃掉或悔棋也不会持续重画。
+const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+function animatePiece(state,anim,draw){
+  if(reducedMotion.matches){draw();return;}
+  state.anims.push({...anim,start:performance.now(),k:0});
+  if(state.anims.length>1)return;
+  function frame(){
+    const now=performance.now();
+    for(const a of state.anims)a.k=1-Math.max(0,1-(now-a.start)/180)**2;
+    state.anims=state.anims.filter(a=>a.k<1);
+    draw();
+    if(state.anims.length)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
 function stoneScale(anims,p){
-  if(!anims)return 1;
   const a=anims.find(a=>a.point===p);
-  if(!a)return 1;
-  const t=(performance.now()-a.start)/170;
-  if(t>=1){anims.splice(anims.indexOf(a),1);return 1;}
-  return 1.35-0.35*easeOut(t);
+  return a?1.35-.35*a.k:1;
 }
-function easeOut(t){return 1-(1-t)*(1-t);}
-function animateDrop(state,drawFn){
-  state.anims.push({point:state._pendingPoint,start:performance.now()});
-  delete state._pendingPoint;
-  const step=()=>{
-    if(!state.anims.length)return;
-    drawFn();
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-// 移动类动画（象棋/军棋）：{from,to,start}，滑入 180ms
-function animateSlide(state,from,to,drawFn){
-  state.anims.push({from,to,start:performance.now()});
-  const step=()=>{
-    drawFn();
-    if(state.anims.length)requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-function slidePos(anims,to){
-  const a=anims.find(a=>a.to===to);
-  if(!a)return null;
-  const t=(performance.now()-a.start)/180;
-  if(t>=1){anims.splice(anims.indexOf(a),1);return null;}
-  return {from:a.from,k:easeOut(t)};
-}
+function animateSlide(state,from,to,draw){animatePiece(state,{from,to},draw);}
+function slidePos(anims,to){return anims.find(a=>a.to===to);}
 // ---------- 标签页 ----------
 const GAMES=[["go","围棋"],["gomoku","五子棋"],["xiangqi","象棋"],["junqi","军棋"],["2048","2048"],["sudoku","数独"]];
 const tabs=$("tabs");
@@ -183,7 +360,10 @@ for(const [id,name] of GAMES){
 let curGame="go";
 function show(id){
   curGame=id;
-  for(const b of tabs.children) b.classList.toggle("on",b.dataset.g===id);
+  for(const b of tabs.children){
+    b.classList.toggle("on",b.dataset.g===id);
+    b.setAttribute("aria-pressed",b.dataset.g===id);
+  }
   for(const [g] of GAMES) $("sec-"+g).classList.toggle("on",g===id);
   ({go:drawGo,gomoku:drawGomoku,xiangqi:drawXiangqi,junqi:drawJunqi})[id]?.();
 }
@@ -193,8 +373,8 @@ const go={size:19,moves:[],grid:[],busy:false,over:false,last:-1,anims:[]};
 function goGeom(){const W=600,m=34;return{W,m,step:(W-2*m)/(go.size-1)};}
 function drawGo(){
   const cv=$("goCanvas"),ctx=setupCanvas(cv,600,600),{W,m,step}=goGeom();
-  ctx.fillStyle="#dcb35c";ctx.fillRect(0,0,W,W);
-  ctx.strokeStyle="#5b4322";ctx.lineWidth=1;
+  drawWood(ctx,W,W);
+  ctx.strokeStyle="#5b4322";ctx.lineWidth=1.2;
   for(let i=0;i<go.size;i++){
     ctx.beginPath();ctx.moveTo(m,m+i*step);ctx.lineTo(W-m,m+i*step);ctx.stroke();
     ctx.beginPath();ctx.moveTo(m+i*step,m);ctx.lineTo(m+i*step,W-m);ctx.stroke();
@@ -206,11 +386,7 @@ function drawGo(){
     const v=go.grid[p];if(!v)continue;
     const x=m+(p%go.size)*step,y=m+Math.floor(p/go.size)*step;
     const s=stoneScale(go.anims,p)*step*.46;
-    const g=ctx.createRadialGradient(x-step*.15,y-step*.15,2,x,y,s);
-    if(v===1){g.addColorStop(0,"#666");g.addColorStop(1,"#000");}
-    else{g.addColorStop(0,"#fff");g.addColorStop(1,"#bbb");}
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();
-    if(p===go.last){ctx.strokeStyle="#c0392b";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,step*.28,0,7);ctx.stroke();}
+    drawStone(ctx,x,y,s,v===1,p===go.last);
   }
 }
 function gtpToPoint(v,size){
@@ -224,27 +400,27 @@ async function goPlay(point){
   go.busy=true;
   go.moves.push([1,point]);go.last=point;
   // 立即本地显示玩家的棋子（带落子动画），不等服务器
-  if(point>=0){go.grid[point]=1;go._pendingPoint=point;animateDrop(go,drawGo);}
+  if(point>=0){go.grid[point]=1;animatePiece(go,{point},drawGo);}
   try{
     await goFetch(true);
   }catch(e){go.moves.pop();await goFetch(false).catch(()=>{});}
 }
 async function goFetch(wantAi){
-  go.busy=true;$("goStatus").textContent=wantAi?"KataGo 思考中…":"";
+  go.busy=true;showThinking("goStatus",wantAi);
   try{
     const d=await api("/api/go",{size:go.size,level:+$("goLevel").value,aiColor:2,wantAi,moves:go.moves});
     go.grid=d.grid;go.over=d.gameOver;
     if(d.aiMove!==null&&d.aiMove!==undefined){
       const p=gtpToPoint(d.aiMove,go.size);
       go.moves.push([2,p]);go.last=p;
-      if(p>=0){go._pendingPoint=p;animateDrop(go,drawGo);}
+      if(p>=0){animatePiece(go,{point:p},drawGo);}
     }
     $("goStatus").textContent=d.gameOver?("对局结束："+d.result)
-      :`提子 黑 ${d.capturesBlack} · 白 ${d.capturesWhite}，轮到你（黑）`;
+      :`轮到你（黑） · 提子 黑 ${d.capturesBlack} 白 ${d.capturesWhite}`;
   }catch(e){
     $("goStatus").innerHTML='<span class="warn">'+e.message+"</span>";
     throw e;
-  }finally{go.busy=false;drawGo();}
+  }finally{go.busy=false;$("goStatus").classList.remove("busy");drawGo();}
 }
 $("goCanvas").addEventListener("pointerdown",e=>{
   const [x,y]=clickPos(e.target,e,600,600),{m,step}=goGeom();
@@ -255,7 +431,8 @@ $("goCanvas").addEventListener("pointerdown",e=>{
 });
 $("goNew").onclick=async()=>{go.size=+$("goSize").value;go.moves=[];go.over=false;go.last=-1;await goFetch(false).catch(()=>{});};
 $("goSize").onchange=$("goNew").onclick;
-$("goPass").onclick=()=>goPlay(-1);$("goUndo").onclick=async()=>{
+$("goPass").onclick=()=>goPlay(-1);
+$("goUndo").onclick=async()=>{
   if(go.busy||!go.moves.length)return;
   go.moves.splice(Math.max(0,go.moves.length-2));go.over=false;go.last=-1;
   await goFetch(false).catch(()=>{});
@@ -266,8 +443,8 @@ $("goResign").onclick=()=>{if(!go.over){go.over=true;$("goStatus").textContent="
 const gm={size:15,moves:[],grid:[],busy:false,over:false,last:-1,winLine:null,anims:[]};
 function drawGomoku(){
   const cv=$("gmCanvas"),ctx=setupCanvas(cv,600,600),W=600,m=30,step=(W-2*m)/(gm.size-1);
-  ctx.fillStyle="#e3c07f";ctx.fillRect(0,0,W,W);
-  ctx.strokeStyle="#6b4e26";ctx.lineWidth=1;
+  drawWood(ctx,W,W);
+  ctx.strokeStyle="#5b4322";ctx.lineWidth=1.2;
   for(let i=0;i<gm.size;i++){
     ctx.beginPath();ctx.moveTo(m,m+i*step);ctx.lineTo(W-m,m+i*step);ctx.stroke();
     ctx.beginPath();ctx.moveTo(m+i*step,m);ctx.lineTo(m+i*step,W-m);ctx.stroke();
@@ -276,10 +453,7 @@ function drawGomoku(){
     const v=gm.grid[p];if(!v)continue;
     const x=m+(p%gm.size)*step,y=m+Math.floor(p/gm.size)*step;
     const s=stoneScale(gm.anims,p)*step*.44;
-    ctx.fillStyle=v===1?"#111":"#fafafa";
-    ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();
-    ctx.strokeStyle="#888";ctx.stroke();
-    if(p===gm.last){ctx.fillStyle="#c0392b";ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();}
+    drawStone(ctx,x,y,s,v===1,p===gm.last);
   }
   if(gm.winLine&&gm.winLine.length){
     ctx.strokeStyle="#c0392b";ctx.lineWidth=3;ctx.beginPath();
@@ -290,19 +464,19 @@ function drawGomoku(){
   }
 }
 async function gmFetch(wantAi){
-  gm.busy=true;if(wantAi)$("gmStatus").textContent="电脑思考中…";
+  gm.busy=true;showThinking("gmStatus",wantAi);
   try{
     const d=await api("/api/gomoku",{size:gm.size,forbidden:$("gmForbidden").checked,
       level:+$("gmLevel").value,aiColor:2,wantAi,moves:gm.moves});
     gm.grid=d.grid;gm.over=d.gameOver;gm.winLine=d.winLine;
     if(d.aiMove!==null&&d.aiMove!==undefined&&d.aiMove>=0){
       gm.moves.push([2,d.aiMove]);gm.last=d.aiMove;
-      gm._pendingPoint=d.aiMove;animateDrop(gm,drawGomoku);
+      animatePiece(gm,{point:d.aiMove},drawGomoku);
     }
-    $("gmStatus").textContent=d.gameOver?d.result:("轮到你（黑）"+(d.engine?" · 引擎 "+d.engine:""));
+    $("gmStatus").textContent=d.gameOver?d.result:"轮到你（黑）";
   }catch(e){
     $("gmStatus").innerHTML='<span class="warn">'+e.message+"</span>";throw e;
-  }finally{gm.busy=false;drawGomoku();}
+  }finally{gm.busy=false;$("gmStatus").classList.remove("busy");drawGomoku();}
 }
 $("gmCanvas").addEventListener("pointerdown",async e=>{
   if(gm.busy||gm.over)return;
@@ -313,7 +487,7 @@ $("gmCanvas").addEventListener("pointerdown",async e=>{
   gm.busy=true;
   gm.moves.push([1,p]);gm.last=p;
   // 立即本地显示玩家的棋子（带落子动画），不等服务器
-  gm.grid[p]=1;gm._pendingPoint=p;animateDrop(gm,drawGomoku);
+  gm.grid[p]=1;animatePiece(gm,{point:p},drawGomoku);
   try{await gmFetch(true);}catch(err){gm.moves.pop();await gmFetch(false).catch(()=>{});}
 });
 $("gmNew").onclick=async()=>{gm.size=+$("gmSize").value;gm.moves=[];gm.over=false;gm.last=-1;gm.winLine=null;await gmFetch(false).catch(()=>{});};
@@ -331,7 +505,7 @@ const XQ_BLACK={1:"將",2:"士",3:"象",4:"馬",5:"車",6:"炮",7:"卒"};
 function xqGeom(){return{W:540,H:600,mx:40,my:40,sx:(540-80)/8,sy:(600-80)/9};}
 function drawXiangqi(){
   const cv=$("xqCanvas"),ctx=setupCanvas(cv,540,600),{W,H,mx,my,sx,sy}=xqGeom();
-  ctx.fillStyle="#eed9a8";ctx.fillRect(0,0,W,H);
+  drawWood(ctx,W,H);
   ctx.strokeStyle="#6b4e26";ctx.lineWidth=1.4;
   for(let r=0;r<10;r++){ctx.beginPath();ctx.moveTo(mx,my+r*sy);ctx.lineTo(W-mx,my+r*sy);ctx.stroke();}
   for(let c=0;c<9;c++){
@@ -374,16 +548,19 @@ function drawXiangqi(){
   }
 }
 function drawXqPiece(ctx,x,y,sx,sy,color,type,code,sel){
-  ctx.fillStyle="#fdf3d8";ctx.beginPath();ctx.arc(x,y,Math.min(sx,sy)*.44,0,7);ctx.fill();
+  const radius=Math.min(sx,sy)*.44;
+  ctx.fillStyle="#986532";ctx.beginPath();ctx.arc(x,y+2,radius+1,0,7);ctx.fill();
+  ctx.fillStyle=sel?"#ffe396":"#fff1cd";ctx.beginPath();ctx.arc(x,y,radius,0,7);ctx.fill();
   ctx.strokeStyle=color===1?"#c0392b":"#222";
   ctx.lineWidth=sel?3.5:2;
   ctx.stroke();
+  ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,radius-4,0,7);ctx.stroke();
   ctx.fillStyle=color===1?"#c0392b":"#222";
   ctx.font="bold "+Math.min(sx,sy)*.52+"px serif";
   ctx.fillText((color===1?XQ_RED:XQ_BLACK)[type]||"?",x,y+1);
 }
 async function xqFetch(wantAi){
-  xq.busy=true;if(wantAi)$("xqStatus").textContent="电脑思考中…";
+  xq.busy=true;showThinking("xqStatus",wantAi);
   try{
     const d=await api("/api/xiangqi",{level:+$("xqLevel").value,wantAi,moves:xq.moves});
     xq.grid=d.grid;xq.legal=d.legalMoves;xq.over=d.gameOver;
@@ -395,7 +572,7 @@ async function xqFetch(wantAi){
     $("xqStatus").textContent=d.gameOver?d.result:("轮到你（红）"+(d.inCheck?" · 你被将军！":""));
   }catch(e){
     $("xqStatus").innerHTML='<span class="warn">'+e.message+"</span>";throw e;
-  }finally{xq.busy=false;drawXiangqi();}
+  }finally{xq.busy=false;$("xqStatus").classList.remove("busy");drawXiangqi();}
 }
 $("xqCanvas").addEventListener("pointerdown",async e=>{
   if(xq.busy||xq.over)return;
@@ -429,11 +606,11 @@ $("xqUndo").onclick=async()=>{
 // ---------- 军棋 ----------
 const jq={seed:0,flip:false,phase:"setup",swaps:[],moves:[],cells:[],legal:[],sel:null,busy:false,over:false,lastMove:null,anims:[]};
 const JQ_CAMPS=[[2,1],[2,3],[3,2],[4,1],[4,3],[7,1],[7,3],[8,2],[9,1],[9,3]];
-function jqGeom(){return{W:500,H:720,mx:50,my:36,sx:(500-100)/4,sy:(720-72)/11};}
+function jqGeom(){return{W:500,H:720,mx:50,my:46,sx:(500-100)/4,sy:(720-92)/11};}
 function isCamp(r,c){return JQ_CAMPS.some(([a,b])=>a===r&&b===c);}
 function drawJunqi(){
   const cv=$("jqCanvas"),ctx=setupCanvas(cv,500,720),{W,H,mx,my,sx,sy}=jqGeom();
-  ctx.fillStyle="#e8ddc0";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#d9d9bb";ctx.fillRect(0,0,W,H);
   const X=c=>mx+c*sx,Y=r=>my+r*sy;
   ctx.strokeStyle="#7a6a45";ctx.lineWidth=1;
   for(let r=0;r<12;r++){ctx.beginPath();ctx.moveTo(X(0),Y(r));ctx.lineTo(X(4),Y(r));ctx.stroke();}
@@ -446,15 +623,16 @@ function drawJunqi(){
   // 山界
   ctx.strokeStyle="#8a7a55";ctx.lineWidth=1;ctx.setLineDash([4,4]);
   ctx.beginPath();ctx.moveTo(X(0),Y(5.5));ctx.lineTo(X(4),Y(5.5));ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle="#7a6a45";ctx.font="13px sans-serif";ctx.textAlign="center";
-  ctx.fillText("山 界",X(2),Y(5.5)-4);
+  ctx.fillStyle="#d9d9bb";ctx.fillRect(X(2)-24,Y(5.5)-8,48,16);
+  ctx.fillStyle="#56492f";ctx.font="14px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("山 界",X(2),Y(5.5));
   // 行营 / 大本营
   for(const [r,c] of JQ_CAMPS){
     ctx.strokeStyle="#7a6a45";ctx.lineWidth=1.4;
     ctx.beginPath();ctx.arc(X(c),Y(r),Math.min(sx,sy)*.42,0,7);ctx.stroke();
   }
-  ctx.font="12px sans-serif";ctx.fillStyle="#7a6a45";
-  for(const [r,c] of [[0,1],[0,3],[11,1],[11,3]])ctx.fillText("大本营",X(c),Y(r)-Math.min(sx,sy)*.52);
+  ctx.font="15px sans-serif";ctx.fillStyle="#56492f";
+  for(const [r,c] of [[0,1],[0,3],[11,1],[11,3]])ctx.fillText("大本营",X(c),r===0?12:H-12);
   if(jq.lastMove){
     ctx.strokeStyle="#2980b9";ctx.lineWidth=2;
     for(const [r,c] of [[jq.lastMove[0],jq.lastMove[1]],[jq.lastMove[2],jq.lastMove[3]]])
@@ -468,25 +646,25 @@ function drawJunqi(){
   }
   for(let r=0;r<12;r++)for(let c=0;c<5;c++){
     const p=jq.cells[r*5+c];if(!p)continue;
-    const x=X(c),y=Y(r),w=sx*.86,h=sy*.8;
+    const x=X(c),y=Y(r),w=sx*.86,h=sy*.74;
     const hidden=!p.name;
-    ctx.fillStyle=p.side===1?"#f6d9d4":"#d4dbe8";
-    if(hidden)ctx.fillStyle=p.side===1?"#b3541e":"#34495e";
+    ctx.fillStyle=p.side===1?"#ffe8ca":"#dae6dc";
+    if(hidden)ctx.fillStyle=p.side===1?"#ac4736":"#244543";
     ctx.strokeStyle=jq.sel&&jq.sel[0]===r&&jq.sel[1]===c?"#27ae60":(p.side===1?"#c0392b":"#2c3e50");
     ctx.lineWidth=jq.sel&&jq.sel[0]===r&&jq.sel[1]===c?3.5:1.6;
     // 着法动画：滑入
     const sl=slidePos(jq.anims,r*5+c);
     ctx.save();
-    if(sl)ctx.translate((X(sl.from%5)-x)*sl.k,(Y(Math.floor(sl.from/5))-y)*sl.k);
+    if(sl)ctx.translate((X(sl.from%5)-x)*(1-sl.k),(Y(Math.floor(sl.from/5))-y)*(1-sl.k));
     ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,6);ctx.fill();ctx.stroke();
     ctx.fillStyle=hidden?"#fff":(p.side===1?"#c0392b":"#1c2b3a");
-    ctx.font="bold 17px sans-serif";ctx.textBaseline="middle";
+    ctx.font="bold 21px serif";ctx.textBaseline="middle";
     ctx.fillText(hidden?"军棋":p.name,x,y+1);
     ctx.restore();
   }
 }
 async function jqFetch(wantAi){
-  jq.busy=true;if(wantAi)$("jqStatus").textContent="电脑思考中…";
+  jq.busy=true;showThinking("jqStatus",wantAi);
   try{
     const d=await api("/api/junqi",{seed:jq.seed,flip:jq.flip,level:+$("jqLevel").value,
       phase:jq.phase,swaps:jq.swaps,moves:jq.moves,wantAi});
@@ -499,12 +677,12 @@ async function jqFetch(wantAi){
       if(d.aiBattle)msg+="电脑："+d.aiBattle+"。";
     }
     if(d.gameOver)msg+="对局结束："+d.result;
-    else if(jq.phase==="setup")msg="布阵中：点两枚红子交换位置，满意后点「开始对战」。";
+    else if(jq.phase==="setup")msg="布阵中 · 选两枚红子交换位置";
     else msg+=msg?" 轮到你。":"轮到你（红）。";
     $("jqStatus").textContent=msg;
   }catch(e){
     $("jqStatus").innerHTML='<span class="warn">'+e.message+"</span>";throw e;
-  }finally{jq.busy=false;drawJunqi();}
+  }finally{jq.busy=false;$("jqStatus").classList.remove("busy");drawJunqi();}
 }
 $("jqCanvas").addEventListener("pointerdown",async e=>{
   if(jq.busy||jq.over)return;
@@ -550,11 +728,18 @@ $("jqNew").onclick=async()=>{
   jq.seed=Math.floor(Math.random()*1e9);
   jq.phase=jq.flip?"battle":"setup";
   jq.swaps=[];jq.moves=[];jq.sel=null;jq.over=false;jq.lastMove=null;
-  $("jqStart").style.display=jq.flip?"none":"";
+  $("jqNew").textContent=jq.flip?"新对局":"重新布阵";
+  $("jqNew").classList.toggle("primary",jq.flip);
+  $("jqStart").hidden=jq.flip;
   await jqFetch(false).catch(()=>{});
 };
 $("jqMode").onchange=$("jqNew").onclick;
-$("jqStart").onclick=async()=>{jq.phase="battle";jq.sel=null;await jqFetch(false).catch(()=>{});};
+$("jqStart").onclick=async()=>{
+  jq.phase="battle";jq.sel=null;
+  $("jqStart").hidden=true;
+  $("jqNew").classList.add("primary");
+  await jqFetch(false).catch(()=>{});
+};
 $("jqUndo").onclick=async()=>{
   if(jq.busy||jq.phase!=="battle"||!jq.moves.length)return;
   jq.moves.splice(Math.max(0,jq.moves.length-2));jq.sel=null;jq.over=false;
@@ -577,7 +762,8 @@ function draw2048(){
     if(v){d.style.background=C2048[v]||"#3c3a32";d.style.color=v<=4?"#776e65":"#f9f6f2";}
     board.appendChild(d);
   }
-  $("n2048Score").textContent="分数 "+n48.score+" · 最高 "+n48.best;
+  $("n2048Score").textContent=n48.score;
+  $("n2048Best").textContent=n48.best;
   $("n2048Status").textContent=n48.over?"游戏结束，点「新游戏」再来。":n48.won?"已凑出 2048！可以继续挑战更高分。":"";
 }
 function move2048(dir){ // 0左 1右 2上 3下
@@ -654,7 +840,7 @@ function drawSudoku(){
     if(i===sd.sel)b.classList.add("sel");
     else if(sd.sel>=0&&sd.board[i]&&sd.board[i]===sd.board[sd.sel])b.classList.add("same");
     if(sd.wrong.has(i))b.classList.add("wrong");
-    if((Math.floor(i/9))%3===2&&i<72)b.style.borderBottom="1.5px solid var(--text)";
+    if((Math.floor(i/27)+Math.floor(i%9/3))%2)b.classList.add("alt");
     if(sd.board[i])b.textContent=sd.board[i];
     else if(sd.notes[i])b.innerHTML='<span class="notes">'+[...sd.notes[i]].sort().join(" ")+"</span>";
     b.onclick=()=>{sd.sel=i;drawSudoku();};
@@ -714,24 +900,24 @@ $("sdHint").onclick=async()=>{
   drawSudoku();
 };
 
-$("fsBtn").onclick=()=>{
-  if(document.fullscreenElement){document.exitFullscreen?.();return;}
-  // 整个页面进系统全屏（可旋转横屏），再用样式把当前游戏区铺满；不支持时退化为样式全屏
-  const el=document.documentElement;
-  if(el.requestFullscreen){
-    el.requestFullscreen().catch(()=>{if(!document.body.classList.contains("fs"))toggleFsFallback();});
-  }else toggleFsFallback();
-};
-function toggleFsFallback(){
-  const on=document.body.classList.toggle("fs");
-  $("fsBtn").textContent=on?"✕ 退出全屏":"⛶ 全屏";
+function setFullscreen(on){
+  document.body.classList.toggle("fs",on);
+  const button=$("fsBtn"),label=on?"退出全屏":"全屏";
+  button.title=label;
+  button.setAttribute("aria-label",label);
+  button.querySelector("span").textContent=label;
+  $("tabs").inert=on;
   redrawAll();
 }
-document.addEventListener("fullscreenchange",()=>{
-  const on=!!document.fullscreenElement;
-  if(on!==document.body.classList.contains("fs"))document.body.classList.toggle("fs",on);
-  $("fsBtn").textContent=on?"✕ 退出全屏":"⛶ 全屏";
-  redrawAll();
+$("fsBtn").onclick=async()=>{
+  if(document.fullscreenElement){await document.exitFullscreen();return;}
+  if(document.body.classList.contains("fs")){setFullscreen(false);return;}
+  try{await document.documentElement.requestFullscreen();}
+  catch{setFullscreen(true);} // 不支持系统全屏时只铺满页面
+};
+document.addEventListener("fullscreenchange",()=>setFullscreen(!!document.fullscreenElement));
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!document.fullscreenElement&&document.body.classList.contains("fs"))setFullscreen(false);
 });
 function redrawAll(){
   // 2048/数独是 DOM 布局，靠全屏 CSS 自适应，无需重画
