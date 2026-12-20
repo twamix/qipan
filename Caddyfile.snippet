@@ -1,0 +1,8 @@
+# 加到韩国 VPS 的 Caddyfile，先给 qipan.xmix.one 加 DNS A 记录指向该机
+qipan.xmix.one {
+    # 可选：加一道口令（先在 VPS 上跑 caddy hash-password 生成哈希再取消注释）
+    # basic_auth {
+    #     qipan <bcrypt哈希>
+    # }
+    reverse_proxy 127.0.0.1:8790
+}

@@ -1,0 +1,8 @@
+*.zip
+.git
+DEPLOY.md
+README.md
+test.sh
+Caddyfile.snippet
+docker-compose.yml
+.env.example
