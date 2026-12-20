@@ -1,0 +1,11 @@
+# 直接用 GHCR 已构建的镜像启动，无需源码（docker compose -f docker-compose.image.yml up -d）
+services:
+  qipan:
+    image: ghcr.io/twamix/qipan:latest
+    container_name: peilian-qipan
+    restart: unless-stopped
+    # 只绑本机，经 Caddy 反代对外（见 Caddyfile.snippet）
+    # 部署前先 ss -tlnp | grep 8790 确认端口没被占，冲突就改左边这个数
+    ports:
+      - "127.0.0.1:8790:8790"
+    mem_limit: 2g

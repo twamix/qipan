@@ -8,3 +8,4 @@ docker-compose.yml
 .env.example
 .github
 .gitattributes
+docker-compose.image.yml

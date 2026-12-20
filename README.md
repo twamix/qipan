@@ -35,6 +35,72 @@ LocalGomokuAI/GtpEngine/RapfiGomokuEngine 等，保留 AGPL 头），
   `LocalGomokuAI` 强档参数实测约 15 秒/手，本版调低保证流畅。
 - 无账号、无存档：对局状态在浏览器内存里，刷新即重开（数独/2048 最高分除外）。
 
+## Docker 部署
+
+镜像由 GitHub Actions 自动构建并推送到 GitHub Container Registry（每次推送 `main`
+或打 `v*` 标签时触发，见 `.github/workflows/docker.yml`），支持 `linux/amd64` 与
+`linux/arm64` 双架构：
+
+```
+ghcr.io/twamix/qipan:latest
+```
+
+> 镜像地址保持小写，GitHub 用户名是大写的需自行转小写。
+
+### 方式一：docker run
+
+```bash
+docker run -d --name qipan \
+  --restart unless-stopped \
+  -p 8790:8790 \
+  --memory=2g \
+  ghcr.io/twamix/qipan:latest
+```
+
+浏览器打开 `http://<服务器IP>:8790`。只想本机访问可把 `-p 8790:8790` 改为
+`-p 127.0.0.1:8790:8790`，再在前面加 Caddy/Nginx 反代（参考 `Caddyfile.snippet`）。
+
+### 方式二：docker compose（直接用镜像）
+
+```bash
+mkdir -p ~/qipan && cd ~/qipan
+curl -fLO https://raw.githubusercontent.com/twamix/qipan/main/docker-compose.image.yml
+docker compose -f docker-compose.image.yml up -d
+```
+
+`docker-compose.image.yml` 内容与 `docker-compose.yml` 相同，只是把 `build: .`
+换成了已发布的镜像，服务器上无需源码即可启动。
+
+### 方式三：docker compose（本地源码构建）
+
+需要本机已安装 Docker；首次构建要从源码编译 KataGo，4 核约 10–25 分钟：
+
+```bash
+git clone https://github.com/twamix/qipan.git && cd qipan
+docker compose up -d --build
+```
+
+### 冒烟测试
+
+容器起来后（围棋首手需等 KataGo 加载模型，可能几十秒）：
+
+```bash
+bash test.sh            # 默认测 127.0.0.1:8790，也可传端口：bash test.sh 9000
+```
+
+### 常用参数
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `PORT` | `8790` | 容器内监听端口 |
+| `JAVA_TOOL_OPTIONS` | `-Xmx512m` | JVM 堆上限 |
+
+- **健康检查**：`GET /health`，返回 `{"ok":true,"katago":true,"rapfi":true}`（`rapfi`
+  仅 arm64 为 true，amd64 自动降级为内置五子棋 AI）。
+- **数据卷**：无，服务无状态、无数据库，删容器即清理干净。
+- **资源建议**：内存 500MB–1GB；镜像约 400–600MB。
+- **公网暴露**：任何人都能用你的 CPU 下棋，建议反代时加 basic auth（见 `Caddyfile.snippet`）。
+
 ## 许可
 
 整体 AGPL-3.0（见 LICENSE），第三方组件见 THIRD-PARTY-NOTICES.md
