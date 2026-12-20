@@ -24,6 +24,8 @@ section.on{display:block}
 .status{text-align:center;min-height:22px;font-size:15px;margin:8px 0 2px}
 .status .warn{color:#c0392b}
 canvas{display:block;margin:0 auto;max-width:100%;touch-action:none;border-radius:6px}
+/* 落子动画：棋子从 1.35 倍缩到 1 倍 */
+@keyframes drop{from{transform:scale(1.35);opacity:.55}to{transform:scale(1);opacity:1}}
 .hint{text-align:center;color:var(--muted);font-size:12px;margin-top:8px;line-height:1.6}
 /* 2048 */
 #g2048board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:420px;margin:0 auto;background:#bbada0;padding:8px;border-radius:10px;touch-action:none}
@@ -42,11 +44,20 @@ canvas{display:block;margin:0 auto;max-width:100%;touch-action:none;border-radiu
 .pad{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .pad button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--btn);color:var(--text);font-size:18px;cursor:pointer}
 .pad button.on{background:var(--accent);color:#fff}
+/* 全屏：当前游戏区域铺满屏幕，画布按可视区自适应 */
+.fsbar{display:flex;justify-content:center;padding:0 8px 8px}
+#fsBtn{border:1px solid var(--line);background:var(--btn);color:var(--text);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
+body.fs #fsBtn{position:fixed;top:8px;right:8px;z-index:100;opacity:.85}
+body.fs section.on{position:fixed;inset:0;z-index:99;border-radius:0;border:none;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px}
+body.fs section.on canvas{max-height:calc(100vh - 110px);max-width:100vw;width:auto;height:auto}
+body.fs section.on .hint{display:none}
+body.fs #g2048board,body.fs #sudokuGrid{max-height:calc(100vh - 110px)}
+body.fs #sudokuGrid{width:min(450px,95vw,calc(100vh - 110px))}
 </style>
 </head>
 <body>
 <header><h1>陪练棋盘</h1><div class="sub">围棋 · 五子棋 · 象棋 · 军棋 · 2048 · 数独（Web 移植版，围棋 KataGo B10）</div></header>
-<nav id="tabs"></nav>
+<nav id="tabs"></nav><div class="fsbar"><button id="fsBtn" title="全屏">⛶ 全屏</button></div>
 <main>
 <section id="sec-go">
   <div class="controls">
@@ -56,7 +67,7 @@ canvas{display:block;margin:0 auto;max-width:100%;touch-action:none;border-radiu
   </div>
   <canvas id="goCanvas" width="600" height="600"></canvas>
   <div class="status" id="goStatus"></div>
-  <div class="hint">你执黑先行。普通档约 1–3 秒一手，强档更慢但棋力更高。</div>
+  <div class="hint">你执黑先行。快档约 1 秒、普通档约 2 秒、强档约 6 秒一手，档位越高棋力越强。</div>
 </section>
 <section id="sec-gomoku">
   <div class="controls">
@@ -67,7 +78,7 @@ canvas{display:block;margin:0 auto;max-width:100%;touch-action:none;border-radiu
   </div>
   <canvas id="gmCanvas" width="600" height="600"></canvas>
   <div class="status" id="gmStatus"></div>
-  <div class="hint">你执黑先行。15 路走 Rapfi 引擎（强档最长约 8 秒），13/19 路走内置 AI。</div>
+  <div class="hint">你执黑先行。15 路走 Rapfi 引擎（快 0.3 秒 / 普通 1 秒 / 强 4 秒），13/19 路走内置 AI。</div>
 </section>
 <section id="sec-xiangqi">
   <div class="controls">
@@ -125,6 +136,43 @@ function clickPos(cv,e,w,h){
   const r=cv.getBoundingClientRect();
   return [(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height];
 }
+// 落子动画：从 1.35 倍缩到 1 倍，约 170ms，期间反复重画整盘。
+// anims: {point, start} 列表存在各游戏对象上，draw 时对最近落子按进度缩放。
+function stoneScale(anims,p){
+  if(!anims)return 1;
+  const a=anims.find(a=>a.point===p);
+  if(!a)return 1;
+  const t=(performance.now()-a.start)/170;
+  if(t>=1){anims.splice(anims.indexOf(a),1);return 1;}
+  return 1.35-0.35*easeOut(t);
+}
+function easeOut(t){return 1-(1-t)*(1-t);}
+function animateDrop(state,drawFn){
+  state.anims.push({point:state._pendingPoint,start:performance.now()});
+  delete state._pendingPoint;
+  const step=()=>{
+    if(!state.anims.length)return;
+    drawFn();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// 移动类动画（象棋/军棋）：{from,to,start}，滑入 180ms
+function animateSlide(state,from,to,drawFn){
+  state.anims.push({from,to,start:performance.now()});
+  const step=()=>{
+    drawFn();
+    if(state.anims.length)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function slidePos(anims,to){
+  const a=anims.find(a=>a.to===to);
+  if(!a)return null;
+  const t=(performance.now()-a.start)/180;
+  if(t>=1){anims.splice(anims.indexOf(a),1);return null;}
+  return {from:a.from,k:easeOut(t)};
+}
 // ---------- 标签页 ----------
 const GAMES=[["go","围棋"],["gomoku","五子棋"],["xiangqi","象棋"],["junqi","军棋"],["2048","2048"],["sudoku","数独"]];
 const tabs=$("tabs");
@@ -141,7 +189,7 @@ function show(id){
 }
 
 // ---------- 围棋 ----------
-const go={size:19,moves:[],grid:[],busy:false,over:false,last:-1};
+const go={size:19,moves:[],grid:[],busy:false,over:false,last:-1,anims:[]};
 function goGeom(){const W=600,m=34;return{W,m,step:(W-2*m)/(go.size-1)};}
 function drawGo(){
   const cv=$("goCanvas"),ctx=setupCanvas(cv,600,600),{W,m,step}=goGeom();
@@ -157,10 +205,11 @@ function drawGo(){
   for(let p=0;p<go.grid.length;p++){
     const v=go.grid[p];if(!v)continue;
     const x=m+(p%go.size)*step,y=m+Math.floor(p/go.size)*step;
-    const g=ctx.createRadialGradient(x-step*.15,y-step*.15,2,x,y,step*.48);
+    const s=stoneScale(go.anims,p)*step*.46;
+    const g=ctx.createRadialGradient(x-step*.15,y-step*.15,2,x,y,s);
     if(v===1){g.addColorStop(0,"#666");g.addColorStop(1,"#000");}
     else{g.addColorStop(0,"#fff");g.addColorStop(1,"#bbb");}
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,step*.46,0,7);ctx.fill();
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();
     if(p===go.last){ctx.strokeStyle="#c0392b";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,step*.28,0,7);ctx.stroke();}
   }
 }
@@ -170,6 +219,16 @@ function gtpToPoint(v,size){
   const c=cols.indexOf(v[0].toUpperCase()),row=size-parseInt(v.slice(1),10);
   return row*size+c;
 }
+async function goPlay(point){
+  if(go.busy||go.over)return;
+  go.busy=true;
+  go.moves.push([1,point]);go.last=point;
+  // 立即本地显示玩家的棋子（带落子动画），不等服务器
+  if(point>=0){go.grid[point]=1;go._pendingPoint=point;animateDrop(go,drawGo);}
+  try{
+    await goFetch(true);
+  }catch(e){go.moves.pop();await goFetch(false).catch(()=>{});}
+}
 async function goFetch(wantAi){
   go.busy=true;$("goStatus").textContent=wantAi?"KataGo 思考中…":"";
   try{
@@ -178,6 +237,7 @@ async function goFetch(wantAi){
     if(d.aiMove!==null&&d.aiMove!==undefined){
       const p=gtpToPoint(d.aiMove,go.size);
       go.moves.push([2,p]);go.last=p;
+      if(p>=0){go._pendingPoint=p;animateDrop(go,drawGo);}
     }
     $("goStatus").textContent=d.gameOver?("对局结束："+d.result)
       :`提子 黑 ${d.capturesBlack} · 白 ${d.capturesWhite}，轮到你（黑）`;
@@ -185,11 +245,6 @@ async function goFetch(wantAi){
     $("goStatus").innerHTML='<span class="warn">'+e.message+"</span>";
     throw e;
   }finally{go.busy=false;drawGo();}
-}
-async function goPlay(point){
-  if(go.busy||go.over)return;
-  go.moves.push([1,point]);go.last=point;
-  try{await goFetch(true);}catch(e){go.moves.pop();drawGo();}
 }
 $("goCanvas").addEventListener("pointerdown",e=>{
   const [x,y]=clickPos(e.target,e,600,600),{m,step}=goGeom();
@@ -200,8 +255,7 @@ $("goCanvas").addEventListener("pointerdown",e=>{
 });
 $("goNew").onclick=async()=>{go.size=+$("goSize").value;go.moves=[];go.over=false;go.last=-1;await goFetch(false).catch(()=>{});};
 $("goSize").onchange=$("goNew").onclick;
-$("goPass").onclick=()=>goPlay(-1);
-$("goUndo").onclick=async()=>{
+$("goPass").onclick=()=>goPlay(-1);$("goUndo").onclick=async()=>{
   if(go.busy||!go.moves.length)return;
   go.moves.splice(Math.max(0,go.moves.length-2));go.over=false;go.last=-1;
   await goFetch(false).catch(()=>{});
@@ -209,7 +263,7 @@ $("goUndo").onclick=async()=>{
 $("goResign").onclick=()=>{if(!go.over){go.over=true;$("goStatus").textContent="你认输，白胜。点「新对局」再来一局。";}};
 
 // ---------- 五子棋 ----------
-const gm={size:15,moves:[],grid:[],busy:false,over:false,last:-1,winLine:null};
+const gm={size:15,moves:[],grid:[],busy:false,over:false,last:-1,winLine:null,anims:[]};
 function drawGomoku(){
   const cv=$("gmCanvas"),ctx=setupCanvas(cv,600,600),W=600,m=30,step=(W-2*m)/(gm.size-1);
   ctx.fillStyle="#e3c07f";ctx.fillRect(0,0,W,W);
@@ -221,8 +275,9 @@ function drawGomoku(){
   for(let p=0;p<gm.grid.length;p++){
     const v=gm.grid[p];if(!v)continue;
     const x=m+(p%gm.size)*step,y=m+Math.floor(p/gm.size)*step;
+    const s=stoneScale(gm.anims,p)*step*.44;
     ctx.fillStyle=v===1?"#111":"#fafafa";
-    ctx.beginPath();ctx.arc(x,y,step*.44,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();
     ctx.strokeStyle="#888";ctx.stroke();
     if(p===gm.last){ctx.fillStyle="#c0392b";ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();}
   }
@@ -240,7 +295,10 @@ async function gmFetch(wantAi){
     const d=await api("/api/gomoku",{size:gm.size,forbidden:$("gmForbidden").checked,
       level:+$("gmLevel").value,aiColor:2,wantAi,moves:gm.moves});
     gm.grid=d.grid;gm.over=d.gameOver;gm.winLine=d.winLine;
-    if(d.aiMove!==null&&d.aiMove!==undefined&&d.aiMove>=0){gm.moves.push([2,d.aiMove]);gm.last=d.aiMove;}
+    if(d.aiMove!==null&&d.aiMove!==undefined&&d.aiMove>=0){
+      gm.moves.push([2,d.aiMove]);gm.last=d.aiMove;
+      gm._pendingPoint=d.aiMove;animateDrop(gm,drawGomoku);
+    }
     $("gmStatus").textContent=d.gameOver?d.result:("轮到你（黑）"+(d.engine?" · 引擎 "+d.engine:""));
   }catch(e){
     $("gmStatus").innerHTML='<span class="warn">'+e.message+"</span>";throw e;
@@ -251,8 +309,12 @@ $("gmCanvas").addEventListener("pointerdown",async e=>{
   const [x,y]=clickPos(e.target,e,600,600),m=30,step=(600-2*m)/(gm.size-1);
   const c=Math.round((x-m)/step),r=Math.round((y-m)/step);
   if(r<0||c<0||r>=gm.size||c>=gm.size||gm.grid[r*gm.size+c])return;
-  const p=r*gm.size+c;gm.moves.push([1,p]);gm.last=p;
-  try{await gmFetch(true);}catch(err){gm.moves.pop();drawGomoku();}
+  const p=r*gm.size+c;
+  gm.busy=true;
+  gm.moves.push([1,p]);gm.last=p;
+  // 立即本地显示玩家的棋子（带落子动画），不等服务器
+  gm.grid[p]=1;gm._pendingPoint=p;animateDrop(gm,drawGomoku);
+  try{await gmFetch(true);}catch(err){gm.moves.pop();await gmFetch(false).catch(()=>{});}
 });
 $("gmNew").onclick=async()=>{gm.size=+$("gmSize").value;gm.moves=[];gm.over=false;gm.last=-1;gm.winLine=null;await gmFetch(false).catch(()=>{});};
 $("gmSize").onchange=$("gmNew").onclick;
@@ -263,7 +325,7 @@ $("gmUndo").onclick=async()=>{
 };
 
 // ---------- 象棋 ----------
-const xq={moves:[],grid:[],legal:[],sel:null,busy:false,over:false,lastMove:null};
+const xq={moves:[],grid:[],legal:[],sel:null,busy:false,over:false,lastMove:null,anims:[]};
 const XQ_RED={1:"帥",2:"仕",3:"相",4:"傌",5:"俥",6:"炮",7:"兵"};
 const XQ_BLACK={1:"將",2:"士",3:"象",4:"馬",5:"車",6:"炮",7:"卒"};
 function xqGeom(){return{W:540,H:600,mx:40,my:40,sx:(540-80)/8,sy:(600-80)/9};}
@@ -299,20 +361,37 @@ function drawXiangqi(){
   for(let r=0;r<10;r++)for(let c=0;c<9;c++){
     const code=xq.grid[r*9+c];if(!code)continue;
     const color=code>>4,type=code&15,x=mx+c*sx,y=my+r*sy;
-    ctx.fillStyle="#fdf3d8";ctx.beginPath();ctx.arc(x,y,Math.min(sx,sy)*.44,0,7);ctx.fill();
-    ctx.strokeStyle=color===1?"#c0392b":"#222";ctx.lineWidth=xq.sel&&xq.sel[0]===r&&xq.sel[1]===c?3.5:2;
-    ctx.stroke();
-    ctx.fillStyle=color===1?"#c0392b":"#222";
-    ctx.font="bold "+Math.min(sx,sy)*.52+"px serif";
-    ctx.fillText((color===1?XQ_RED:XQ_BLACK)[type]||"?",x,y+1);
+    // 着法动画：棋子从起点滑向终点
+    const sl=slidePos(xq.anims,r*9+c);
+    if(sl){
+      const fx=mx+(sl.from%9)*sx,fy=my+Math.floor(sl.from/9)*sy;
+      ctx.globalAlpha=1-0.25*(1-sl.k);
+      drawXqPiece(ctx,fx+(x-fx)*sl.k,fy+(y-fy)*sl.k,sx,sy,color,type,code,false);
+      ctx.globalAlpha=1;
+      continue;
+    }
+    drawXqPiece(ctx,x,y,sx,sy,color,type,code,xq.sel&&xq.sel[0]===r&&xq.sel[1]===c);
   }
+}
+function drawXqPiece(ctx,x,y,sx,sy,color,type,code,sel){
+  ctx.fillStyle="#fdf3d8";ctx.beginPath();ctx.arc(x,y,Math.min(sx,sy)*.44,0,7);ctx.fill();
+  ctx.strokeStyle=color===1?"#c0392b":"#222";
+  ctx.lineWidth=sel?3.5:2;
+  ctx.stroke();
+  ctx.fillStyle=color===1?"#c0392b":"#222";
+  ctx.font="bold "+Math.min(sx,sy)*.52+"px serif";
+  ctx.fillText((color===1?XQ_RED:XQ_BLACK)[type]||"?",x,y+1);
 }
 async function xqFetch(wantAi){
   xq.busy=true;if(wantAi)$("xqStatus").textContent="电脑思考中…";
   try{
     const d=await api("/api/xiangqi",{level:+$("xqLevel").value,wantAi,moves:xq.moves});
     xq.grid=d.grid;xq.legal=d.legalMoves;xq.over=d.gameOver;
-    if(d.aiMove){xq.moves.push(d.aiMove);xq.lastMove=d.aiMove;}
+    if(d.aiMove){
+      xq.moves.push(d.aiMove);xq.lastMove=d.aiMove;
+      // AI 着法动画：从起点滑到终点
+      animateSlide(xq,d.aiMove[0]*9+d.aiMove[1],d.aiMove[2]*9+d.aiMove[3],drawXiangqi);
+    }
     $("xqStatus").textContent=d.gameOver?d.result:("轮到你（红）"+(d.inCheck?" · 你被将军！":""));
   }catch(e){
     $("xqStatus").innerHTML='<span class="warn">'+e.message+"</span>";throw e;
@@ -326,8 +405,13 @@ $("xqCanvas").addEventListener("pointerdown",async e=>{
   if(xq.sel){
     const mv=xq.legal.find(m=>m[0]===xq.sel[0]&&m[1]===xq.sel[1]&&m[2]===r&&m[3]===c);
     if(mv){
+      xq.busy=true;
+      // 立即本地应用玩家的着法（带滑动动画），不等服务器
+      const from=xq.sel[0]*9+xq.sel[1],to=r*9+c;
+      const code=xq.grid[from];xq.grid[from]=0;xq.grid[to]=code;
       xq.moves.push(mv);xq.lastMove=mv;xq.sel=null;
-      try{await xqFetch(true);}catch(err){xq.moves.pop();}
+      animateSlide(xq,from,to,drawXiangqi);
+      try{await xqFetch(true);}catch(err){xq.moves.pop();await xqFetch(false).catch(()=>{});}
       return;
     }
   }
@@ -343,7 +427,7 @@ $("xqUndo").onclick=async()=>{
 };
 
 // ---------- 军棋 ----------
-const jq={seed:0,flip:false,phase:"setup",swaps:[],moves:[],cells:[],legal:[],sel:null,busy:false,over:false,lastMove:null};
+const jq={seed:0,flip:false,phase:"setup",swaps:[],moves:[],cells:[],legal:[],sel:null,busy:false,over:false,lastMove:null,anims:[]};
 const JQ_CAMPS=[[2,1],[2,3],[3,2],[4,1],[4,3],[7,1],[7,3],[8,2],[9,1],[9,3]];
 function jqGeom(){return{W:500,H:720,mx:50,my:36,sx:(500-100)/4,sy:(720-72)/11};}
 function isCamp(r,c){return JQ_CAMPS.some(([a,b])=>a===r&&b===c);}
@@ -390,10 +474,15 @@ function drawJunqi(){
     if(hidden)ctx.fillStyle=p.side===1?"#b3541e":"#34495e";
     ctx.strokeStyle=jq.sel&&jq.sel[0]===r&&jq.sel[1]===c?"#27ae60":(p.side===1?"#c0392b":"#2c3e50");
     ctx.lineWidth=jq.sel&&jq.sel[0]===r&&jq.sel[1]===c?3.5:1.6;
+    // 着法动画：滑入
+    const sl=slidePos(jq.anims,r*5+c);
+    ctx.save();
+    if(sl)ctx.translate((X(sl.from%5)-x)*sl.k,(Y(Math.floor(sl.from/5))-y)*sl.k);
     ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,6);ctx.fill();ctx.stroke();
     ctx.fillStyle=hidden?"#fff":(p.side===1?"#c0392b":"#1c2b3a");
     ctx.font="bold 17px sans-serif";ctx.textBaseline="middle";
     ctx.fillText(hidden?"军棋":p.name,x,y+1);
+    ctx.restore();
   }
 }
 async function jqFetch(wantAi){
@@ -404,7 +493,11 @@ async function jqFetch(wantAi){
     jq.cells=d.cells;jq.legal=d.legalMoves;jq.over=d.gameOver;
     let msg="";
     if(d.playerBattle)msg+="你："+d.playerBattle+"。";
-    if(d.aiMove){jq.moves.push(d.aiMove);jq.lastMove=d.aiMove;if(d.aiBattle)msg+="电脑："+d.aiBattle+"。";}
+    if(d.aiMove){
+      jq.moves.push(d.aiMove);jq.lastMove=d.aiMove;
+      animateSlide(jq,d.aiMove[0]*5+d.aiMove[1],d.aiMove[2]*5+d.aiMove[3],drawJunqi);
+      if(d.aiBattle)msg+="电脑："+d.aiBattle+"。";
+    }
     if(d.gameOver)msg+="对局结束："+d.result;
     else if(jq.phase==="setup")msg="布阵中：点两枚红子交换位置，满意后点「开始对战」。";
     else msg+=msg?" 轮到你。":"轮到你（红）。";
@@ -430,8 +523,13 @@ $("jqCanvas").addEventListener("pointerdown",async e=>{
   if(jq.sel){
     const mv=jq.legal.find(m=>m[0]===jq.sel[0]&&m[1]===jq.sel[1]&&m[2]===r&&m[3]===c);
     if(mv){
+      jq.busy=true;
+      // 立即本地移动棋子（带滑动动画），不等服务器
+      const from=jq.sel[0]*5+jq.sel[1],to=r*5+c;
+      const p=jq.cells[from];jq.cells[from]=null;jq.cells[to]=p;
       jq.moves.push(mv);jq.lastMove=mv;jq.sel=null;
-      try{await jqFetch(true);}catch(err){jq.moves.pop();}
+      animateSlide(jq,from,to,drawJunqi);
+      try{await jqFetch(true);}catch(err){jq.moves.pop();await jqFetch(false).catch(()=>{});}
       return;
     }
   }
@@ -439,8 +537,9 @@ $("jqCanvas").addEventListener("pointerdown",async e=>{
   const flipMove=jq.legal.find(m=>m[0]===r&&m[1]===c&&m[2]===r&&m[3]===c);
   const p=jq.cells[r*5+c];
   if(flipMove&&!(p&&p.side===1&&p.name)){
+    jq.busy=true;
     jq.moves.push(flipMove);jq.lastMove=flipMove;jq.sel=null;
-    try{await jqFetch(true);}catch(err){jq.moves.pop();}
+    try{await jqFetch(true);}catch(err){jq.moves.pop();await jqFetch(false).catch(()=>{});}
     return;
   }
   jq.sel=jq.legal.some(m=>m[0]===r&&m[1]===c)?[r,c]:null;
@@ -615,6 +714,29 @@ $("sdHint").onclick=async()=>{
   drawSudoku();
 };
 
+$("fsBtn").onclick=()=>{
+  if(document.fullscreenElement){document.exitFullscreen?.();return;}
+  // 整个页面进系统全屏（可旋转横屏），再用样式把当前游戏区铺满；不支持时退化为样式全屏
+  const el=document.documentElement;
+  if(el.requestFullscreen){
+    el.requestFullscreen().catch(()=>{if(!document.body.classList.contains("fs"))toggleFsFallback();});
+  }else toggleFsFallback();
+};
+function toggleFsFallback(){
+  const on=document.body.classList.toggle("fs");
+  $("fsBtn").textContent=on?"✕ 退出全屏":"⛶ 全屏";
+  redrawAll();
+}
+document.addEventListener("fullscreenchange",()=>{
+  const on=!!document.fullscreenElement;
+  if(on!==document.body.classList.contains("fs"))document.body.classList.toggle("fs",on);
+  $("fsBtn").textContent=on?"✕ 退出全屏":"⛶ 全屏";
+  redrawAll();
+});
+function redrawAll(){
+  // 2048/数独是 DOM 布局，靠全屏 CSS 自适应，无需重画
+  ({go:drawGo,gomoku:drawGomoku,xiangqi:drawXiangqi,junqi:drawJunqi})[curGame]?.();
+}
 // ---------- 初始化 ----------
 show("go");
 $("goNew").click();

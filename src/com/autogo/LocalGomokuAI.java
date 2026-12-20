@@ -40,6 +40,9 @@ public class LocalGomokuAI implements GomokuEngine {
     private long nodes;
     private long budget;
     private boolean budgetHit;
+    private long timeDeadline;
+    /** Web 移植补丁：三档每手时间上限（毫秒）。 */
+    private static final long[] TIME_LIMIT_MS = {500, 1500, 3000};
 
     @Override
     public String name() {
@@ -92,6 +95,7 @@ public class LocalGomokuAI implements GomokuEngine {
         int maxDepth = LEVELS[level][0];
         width = LEVELS[level][1];
         budget = LEVELS[level][2];
+        timeDeadline = System.currentTimeMillis() + TIME_LIMIT_MS[level];
         nodes = 0;
         budgetHit = false;
         int best = -1;
@@ -209,7 +213,9 @@ public class LocalGomokuAI implements GomokuEngine {
 
     private double negamax(int[] g, int size, int mover, int depth,
                            double alpha, double beta, boolean forbid) {
-        if (nodes >= budget) {
+        // Web 移植补丁：除节点预算外再加时间封顶（快 0.5s / 普通 1.5s / 强 3s），
+        // 避免弱 CPU 上节点预算没跑完就卡住页面。
+        if (nodes >= budget || (nodes % 2048 == 0 && System.currentTimeMillis() > timeDeadline)) {
             budgetHit = true;
             return staticEval(g, size, mover);
         }

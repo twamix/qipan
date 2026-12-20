@@ -34,9 +34,9 @@ import java.util.concurrent.Executors;
 
 public final class Server {
     private static final int MAX_BODY = 256 * 1024;
-    // 围棋 B10 流畅档位：visits + maxTime(秒) 双封顶
-    private static final int[] GO_VISITS = {30, 80, 200};
-    private static final double[] GO_MAXTIME = {2.0, 4.0, 10.0};
+    // 围棋 B10 流畅档位：visits + maxTime(秒) 双封顶（快 20/1s、普通 60/2.5s、强 150/6s）
+    private static final int[] GO_VISITS = {20, 60, 150};
+    private static final double[] GO_MAXTIME = {1.0, 2.5, 6.0};
 
     private final Path webDir;
     private final KataGo katago = new KataGo();

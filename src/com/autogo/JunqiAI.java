@@ -70,7 +70,14 @@ public class JunqiAI {
 
     private int[] searchGenmove(JunqiBoard board, List<int[]> moves) {
         double[] acc = new double[moves.size()];
+        // Web 移植补丁：强档按时间封顶（约 2.5 秒），到点用已累计的分数出招，
+        // 避免 VPS 上 5 采样×3 层 alpha-beta 算到十几秒；一采样都没完成则退回启发式。
+        long deadline = System.currentTimeMillis() + 2500L;
+        int done = 0;
         for (int k = 0; k < SAMPLES; k++) {
+            if (k > 0 && System.currentTimeMillis() > deadline) {
+                break;
+            }
             JunqiBoard world = board.copy();
             determinize(world, rnd.nextLong());
             for (int i = 0; i < moves.size(); i++) {
@@ -79,6 +86,10 @@ public class JunqiAI {
                 child.play(JunqiBoard.BLACK, m[0], m[1], m[2], m[3]);
                 acc[i] += alphabeta(child, DEPTH - 1, -1e18, 1e18);
             }
+            done++;
+        }
+        if (done == 0) {
+            return heuristicGenmove(board, moves);
         }
         int best = 0;
         for (int i = 1; i < moves.size(); i++) {
